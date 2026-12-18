@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>今晚骑行</title>
+<meta name="description" content="夜骑出发前看天气、风向、穿衣和车灯电量；骑行时连接心率带和踏频器。">
+<meta name="theme-color" content="#07090d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="今晚骑行">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M22 6.5A11 11 0 1 0 25.5 22 9 9 0 0 1 22 6.5Z" fill="var(--moon)"/><circle cx="9" cy="23" r="3" fill="var(--red)"/></svg>
+    今晚骑行
+  </div>
+  <button id="loc-btn" class="loc" type="button" aria-label="更改位置"></button>
+  <button id="refresh" class="icon-btn" type="button" aria-label="刷新天气">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.6"/><path d="M20 3.5v5.1h-5.1"/></svg>
+  </button>
+</header>
+
+<main>
+
+<!-- 今晚 -->
+<section id="v-tonight" class="view">
+  <div id="first-run" class="first" hidden>
+    <h1>先说说你在哪儿骑车</h1>
+    <p class="dim">用来查骑行时段的天气、日落和月亮。位置只存在这台手机上。</p>
+    <div class="row"><button id="fr-gps" class="btn primary" type="button">使用当前定位</button></div>
+    <form id="fr-search" class="search">
+      <input id="fr-q" type="search" placeholder="或者输入城市、区县" autocomplete="off" aria-label="城市">
+      <button class="btn" type="submit">搜索</button>
+    </form>
+    <ul id="fr-results" class="results"></ul>
+  </div>
+
+  <div id="tonight-main">
+    <form id="plan" class="plan">
+      <label><span>出发</span><input id="p-time" type="time" required></label>
+      <label><span>骑多久</span><select id="p-dur"></select></label>
+      <label><span>路线</span><select id="p-loop"></select></label>
+    </form>
+
+    <div id="verdict" class="verdict">
+      <p id="v-when" class="when"></p>
+      <h1 id="v-head">正在看天气…</h1>
+      <p id="v-why" class="why"></p>
+    </div>
+
+    <figure class="sky" id="sky-fig">
+      <svg id="sky" role="img" aria-label="骑行时段的天色、气温和风"></svg>
+    </figure>
+
+    <div class="cards">
+      <article class="card" id="c-wind"><h2>风向与路线</h2><div class="body"></div></article>
+      <article class="card" id="c-wear"><h2>怎么穿</h2><div class="body"></div></article>
+      <article class="card" id="c-sky"><h2>天色与月亮</h2><div class="body"></div></article>
+      <article class="card" id="c-road"><h2>路面与天气</h2><div class="body"></div></article>
+      <article class="card" id="c-lights"><h2>车灯电量</h2><div class="body"></div></article>
+      <article class="card" id="c-check"><h2>出门前检查</h2><div class="body"></div></article>
+    </div>
+
+    <p class="src">天气数据：<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）· <span id="wx-time"></span></p>
+  </div>
+</section>
+
+<!-- 骑行 -->
+<section id="v-ride" class="view" hidden>
+  <p id="resume" class="banner" hidden>上次的骑行没有正常结束，已恢复成暂停状态。点「继续」接着记录，或长按「结束」保存。传感器需要重新连接。</p>
+
+  <div class="sensors">
+    <button id="s-hr" class="sensor" type="button" data-state="off"><span class="s-name">心率带</span><span class="s-state">未连接，点一下连接</span></button>
+    <button id="s-cad" class="sensor" type="button" data-state="off"><span class="s-name">踏频器 / 功率计</span><span class="s-state">未连接，点一下连接</span></button>
+  </div>
+  <p id="bt-note" class="note" hidden></p>
+
+  <div class="dash">
+    <div class="m hr" id="m-hr">
+      <div class="lbl">心率</div>
+      <div class="val" id="d-hr">--</div>
+      <div class="sub" id="d-zone"></div>
+      <div class="zbar" id="d-zbar"><i></i><i></i><i></i><i></i><i></i><b id="d-zmark" hidden></b></div>
+    </div>
+    <div class="m cad" id="m-cad">
+      <div class="lbl">踏频 · 转/分</div>
+      <div class="val" id="d-cad">--</div>
+      <div class="sub" id="d-cadhint"></div>
+    </div>
+    <div class="trio">
+      <div class="m sm"><div class="lbl">用时</div><div class="val" id="d-time">0:00:00</div></div>
+      <div class="m sm"><div class="lbl">距离 · 公里</div><div class="val" id="d-dist">0.00</div></div>
+      <div class="m sm"><div class="lbl">时速</div><div class="val" id="d-spd">--</div></div>
+    </div>
+    <div class="m sm wide" id="d-pwr-box" hidden><div class="lbl">功率 · 瓦</div><div class="val" id="d-pwr">--</div></div>
+  </div>
+
+  <div class="controls">
+    <button id="b-start" class="btn primary big" type="button">开始骑行</button>
+    <button id="b-pause" class="btn big" type="button" hidden>暂停</button>
+    <button id="b-stop" class="btn big hold" type="button" hidden><span>长按结束</span></button>
+  </div>
+
+  <div class="opts">
+    <button id="o-red" class="chip" type="button" aria-pressed="false">红光模式</button>
+    <button id="o-voice" class="chip" type="button" aria-pressed="true">语音播报</button>
+    <span id="o-gps" class="status"></span>
+  </div>
+
+  <div id="summary" class="card summary" hidden></div>
+
+  <details class="help">
+    <summary>连不上传感器？</summary>
+    <ul>
+      <li>先打开手机蓝牙；安卓手机还要打开定位。</li>
+      <li>心率带要戴上并把电极沾湿才会开始发信号；踏频器转几下曲柄唤醒。</li>
+      <li>如果传感器正连着码表或别的 App 的蓝牙，先在那边断开。</li>
+      <li>列表里还是找不到，可以显示附近所有蓝牙设备再选：</li>
+    </ul>
+    <div class="row">
+      <button id="bt-all-hr" class="btn" type="button">找心率带</button>
+      <button id="bt-all-cad" class="btn" type="button">找踏频器 / 功率计</button>
+    </div>
+  </details>
+  <p class="note">骑行时把手机装在车把上并保持屏幕亮着：锁屏或切到别的 App 后，浏览器会暂停记录。</p>
+</section>
+
+<!-- 记录 -->
+<section id="v-log" class="view" hidden>
+  <h1 class="ttl">骑行记录</h1>
+  <div id="totals" class="totals"></div>
+  <p id="rides-empty" class="empty" hidden>还没有记录。在「骑行」页点「开始骑行」，骑完就会出现在这里。</p>
+  <ol id="rides" class="rides"></ol>
+  <button id="last-gpx" class="btn" type="button" hidden>导出最近一次骑行的 GPX</button>
+</section>
+
+<!-- 设置 -->
+<section id="v-set" class="view" hidden>
+  <h1 class="ttl">设置</h1>
+
+  <article class="card">
+    <h2>位置</h2>
+    <p id="set-loc"></p>
+    <div class="row"><button id="set-gps" class="btn" type="button">使用当前定位</button></div>
+    <form id="set-search" class="search">
+      <input id="set-q" type="search" placeholder="输入城市、区县" autocomplete="off" aria-label="城市">
+      <button class="btn" type="submit">搜索</button>
+    </form>
+    <ul id="set-results" class="results"></ul>
+  </article>
+
+  <article class="card">
+    <h2>心率</h2>
+    <div class="fields">
+      <label>年龄<input id="me-age" type="number" inputmode="numeric" min="10" max="100"></label>
+      <label>最大心率<input id="me-max" type="number" inputmode="numeric" min="100" max="230" placeholder="按年龄估算"></label>
+      <label>心率上限提醒<input id="me-alarm" type="number" inputmode="numeric" min="80" max="230" placeholder="不提醒"></label>
+    </div>
+    <p class="hint">知道实测的最大心率就直接填；不知道就只填年龄，按 208 − 0.7 × 年龄估算。心率超过上限 5 秒，会语音提醒。</p>
+  </article>
+
+  <article class="card">
+    <h2>踏频与车轮</h2>
+    <div class="fields">
+      <label>踏频目标下限<input id="me-clo" type="number" inputmode="numeric" min="40" max="130"></label>
+      <label>踏频目标上限<input id="me-chi" type="number" inputmode="numeric" min="50" max="150"></label>
+      <label>车轮周长（毫米）<input id="me-wheel" type="number" inputmode="numeric" min="1000" max="2500"></label>
+    </div>
+    <p class="hint">车轮周长只在连接速度传感器时用到：700×25C 约 2105，700×28C 约 2136，29 寸山地约 2300。</p>
+  </article>
+
+  <article class="card">
+    <h2>车灯</h2>
+    <div id="lights-list"></div>
+    <div class="row"><button id="light-add" class="btn" type="button">添加车灯</button></div>
+    <p class="hint">续航按你常用的亮度档位填（看说明书）。每次骑完自动扣掉骑行时长；充满电后，在「今晚」页点「已充满」。</p>
+  </article>
+
+  <article class="card">
+    <h2>常骑的环线</h2>
+    <div id="loops-list"></div>
+    <div class="row"><label class="btn file">导入 GPX / TCX 文件<input id="loop-file" type="file" accept=".gpx,.tcx,.xml"></label></div>
+    <p class="hint">从行者、Strava、佳明等 App 导出路线文件导入；也可以骑完一圈后在总结里点「存为常骑路线」。</p>
+  </article>
+
+  <article class="card">
+    <h2>语音播报</h2>
+    <div class="fields">
+      <label>定时播报<select id="vc-every">
+        <option value="0">不播报</option>
+        <option value="5">每 5 分钟</option>
+        <option value="10">每 10 分钟</option>
+        <option value="15">每 15 分钟</option>
+        <option value="30">每 30 分钟</option>
+      </select></label>
+      <label class="check"><input id="vc-alarm" type="checkbox">心率超过上限时语音提醒</label>
+    </div>
+  </article>
+
+  <article class="card">
+    <h2>演示模式</h2>
+    <label class="check"><input id="demo" type="checkbox">用模拟的心率、踏频和 GPS 试用骑行页</label>
+  </article>
+
+  <article class="card">
+    <h2>备份</h2>
+    <div class="row">
+      <button id="bk-out" class="btn" type="button">导出备份</button>
+      <label class="btn file">导入备份<input id="bk-in" type="file" accept=".json,application/json"></label>
+    </div>
+    <p class="hint">所有数据只存在这台手机的浏览器里。换手机或清理浏览器前，先导出备份。</p>
+  </article>
+
+  <p class="src">天气数据来自 <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>（CC BY 4.0）；日月计算基于 SunCalc。</p>
+</section>
+
+</main>
+
+<nav class="tabs" aria-label="页面">
+  <a href="#tonight" data-v="tonight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1Z"/></svg><span>今晚</span></a>
+  <a href="#ride" data-v="ride"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12h4l2.5-6 4.5 12 2.5-6h5.5"/></svg><span>骑行</span></a>
+  <a href="#log" data-v="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg><span>记录</span></a>
+  <a href="#settings" data-v="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>设置</span></a>
+</nav>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
